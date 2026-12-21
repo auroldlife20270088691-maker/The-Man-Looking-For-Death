@@ -1,6 +1,6 @@
-document.getElementById("year").textContent = new Date().getFullYear();
+const yearEl = document.getElementById("year");
+if (yearEl) yearEl.textContent = new Date().getFullYear();
 
-// Safe localStorage helpers for Android WebView / Spck
 function saveStore(key, val) {
   try { localStorage.setItem(key, String(val)); } catch (e) {}
 }
@@ -11,14 +11,10 @@ function getStore(key, fallback = null) {
   } catch (e) { return fallback; }
 }
 
-// Prevent accidental double-tap / gesture zoom on outer webpage (keeps PDF reader zoom intact)
 document.addEventListener("gesturestart", (e) => {
-  if (!e.target.closest("#readerStage")) e.preventDefault();
+  if (!e.target.closest || !e.target.closest("#readerStage")) e.preventDefault();
 });
 
-// ==========================================
-// TOP SCROLL PROGRESS BAR & SCROLL REVEAL
-// ==========================================
 const scrollProgressBar = document.getElementById("scrollProgressBar");
 window.addEventListener("scroll", () => {
   const docH = document.documentElement.scrollHeight - window.innerHeight;
@@ -27,94 +23,78 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 
 const revealEls = document.querySelectorAll(".reveal");
-if ("IntersectionObserver" in window) {
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("revealed");
-        io.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.08 });
-  revealEls.forEach(el => io.observe(el));
-} else {
-  revealEls.forEach(el => el.classList.add("revealed"));
+if (revealEls.length) {
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("revealed");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    revealEls.forEach(el => io.observe(el));
+  } else {
+    revealEls.forEach(el => el.classList.add("revealed"));
+  }
 }
 
 function scrollToSection(e, id) {
-  if (e) e.preventDefault();
   const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-// ==========================================
-// SEPARATE INTERNAL PAGES (Contact, About, FAQ, Privacy, Terms)
-// ==========================================
-const infoPageOverlay = document.getElementById("infoPageOverlay");
-const infoPageTopTitle = document.getElementById("infoPageTopTitle");
-const infoPageBody = document.getElementById("infoPageBody");
-
-const pageTitles = {
-  contact: "Contact Us",
-  about: "About Us",
-  faq: "FAQ",
-  privacy: "Privacy Policy",
-  terms: "Terms & Conditions"
-};
-
-function openInfoPage(pageKey) {
-  if (!infoPageOverlay) return;
-  document.querySelectorAll(".info-subpage").forEach(p => p.classList.remove("active"));
-  const target = document.getElementById("page-" + pageKey);
-  if (target) target.classList.add("active");
-  if (infoPageTopTitle) infoPageTopTitle.textContent = pageTitles[pageKey] || "Info";
-  infoPageOverlay.classList.add("open");
-  if (infoPageBody) infoPageBody.scrollTop = 0;
-  document.body.style.overflow = "hidden";
-}
-
-function closeInfoPage() {
-  if (!infoPageOverlay) return;
-  infoPageOverlay.classList.remove("open");
-  if (!downloadPageOverlay.classList.contains("open") && !readerOverlay.classList.contains("open")) {
-    document.body.style.overflow = "";
+  if (el) {
+    if (e) e.preventDefault();
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
 function toggleFaq(btn) {
-  const item = btn.closest(".faq-item");
-  if (!item) return;
-  item.classList.toggle("open");
+  const item = btn && btn.closest(".faq-item");
+  if (item) item.classList.toggle("open");
 }
 
 function sendContactViaWhatsApp() {
-  const name = (document.getElementById("contactName").value || "").trim() || "Reader";
-  const subject = (document.getElementById("contactSubject").value || "").trim() || "General Inquiry";
-  const msg = (document.getElementById("contactMsg").value || "").trim();
-  if (!msg) {
-    showToast("Pehle apna message likhein");
-    return;
-  }
+  const nameEl = document.getElementById("contactName");
+  const subEl = document.getElementById("contactSubject");
+  const msgEl = document.getElementById("contactMsg");
+  const name = (nameEl && nameEl.value || "").trim() || "Reader";
+  const subject = (subEl && subEl.value || "").trim() || "General Inquiry";
+  const msg = (msgEl && msgEl.value || "").trim();
+  if (!msg) { showToast("Please write your message first"); return; }
   const fullText = `Assalam o Alaikum Sana Ur Rahman!\n\n*Name:* ${name}\n*Subject:* ${subject}\n*Message:* ${msg}`;
   window.open(`https://wa.me/923495310676?text=${encodeURIComponent(fullText)}`, "_blank", "noopener");
 }
 
-function sendContactViaGmail() {
-  const name = (document.getElementById("contactName").value || "").trim() || "Reader";
-  const subject = (document.getElementById("contactSubject").value || "").trim() || "Message from Book Website";
-  const msg = (document.getElementById("contactMsg").value || "").trim();
-  if (!msg) {
-    showToast("Pehle apna message likhein");
-    return;
-  }
-  const email = "sanaurrahman.author@gmail.com";
-  const body = `Name: ${name}\n\n${msg}`;
-  window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+let selectedRating = 5;
+function selectRating(stars, btn) {
+  selectedRating = stars;
+  document.querySelectorAll(".rating-pill").forEach(p => p.classList.remove("active"));
+  if (btn) btn.classList.add("active");
 }
 
-// ==========================================
-// LOVE THIS BOOK COUNTER + SHARE + QUOTES + WHATSAPP REVIEW
-// ==========================================
+function buildFeedbackText() {
+  const typeEl = document.getElementById("feedbackType");
+  const nameEl = document.getElementById("feedbackName");
+  const msgEl = document.getElementById("feedbackMsg");
+  const fType = (typeEl && typeEl.value) || "Book Review";
+  const fName = (nameEl && nameEl.value || "").trim() || "A Reader";
+  const fMsg = (msgEl && msgEl.value || "").trim();
+  if (!fMsg) return null;
+  const starTxt = "★".repeat(selectedRating) + "☆".repeat(5 - selectedRating);
+  return `Assalam o Alaikum Sana Ur Rahman!\n\n*Feedback Type:* ${fType}\n*Rating:* ${starTxt} (${selectedRating}/5)\n*From:* ${fName}\n*Book:* The Man Looking For Death\n*Message:* ${fMsg}`;
+}
+
+function sendFeedbackWA() {
+  const txt = buildFeedbackText();
+  if (!txt) { showToast("Please write your feedback message first"); return; }
+  window.open(`https://wa.me/923495310676?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+}
+
+function copyFeedbackText() {
+  const txt = buildFeedbackText();
+  if (!txt) { showToast("Please write your feedback message first"); return; }
+  copyTextSilent(txt, "Feedback Copied!");
+}
+
 const loveBookBtn = document.getElementById("loveBookBtn");
 const loveCountEl = document.getElementById("loveCount");
 let hasLovedBook = getStore("tmld_loved") === "1";
@@ -136,10 +116,9 @@ function toggleLoveBook() {
 }
 
 function shareBook() {
-  const shareTitle = "The Man Looking For Death — Sana Ur Rahman";
+  const shareTitle = "The Man Looking For Death - Full Book PDF";
   const shareText = "Read or download 'The Man Looking For Death' by Sana Ur Rahman!";
   const shareUrl = window.location.href;
-
   if (navigator.share) {
     navigator.share({ title: shareTitle, text: shareText, url: shareUrl }).catch(() => {});
   } else {
@@ -149,8 +128,7 @@ function shareBook() {
 
 function copyQuote(elId) {
   const el = document.getElementById(elId);
-  if (!el) return;
-  copyTextSilent(`"${el.textContent.trim()}" — The Man Looking For Death (Sana Ur Rahman)`, "Quote Copied!");
+  if (el) copyTextSilent(`"${el.textContent.trim()}" — The Man Looking For Death (Sana Ur Rahman)`, "Quote Copied!");
 }
 
 function shareQuoteWA(elId) {
@@ -161,29 +139,23 @@ function shareQuoteWA(elId) {
 }
 
 function sendReviewToWhatsApp() {
-  const name = (document.getElementById("reviewName").value || "").trim() || "A Reader";
-  const msg = (document.getElementById("reviewMsg").value || "").trim();
-  if (!msg) {
-    showToast("Pehle apna review ya message likhein");
-    return;
-  }
+  const rName = document.getElementById("reviewName");
+  const rMsg = document.getElementById("reviewMsg");
+  const name = (rName && rName.value || "").trim() || "A Reader";
+  const msg = (rMsg && rMsg.value || "").trim();
+  if (!msg) { showToast("Pehle apna review ya message likhein"); return; }
   const fullText = `Assalam o Alaikum Sana Ur Rahman!\n\n*Book Review from:* ${name}\n*Book:* The Man Looking For Death\n*Message:* ${msg}`;
   window.open(`https://wa.me/923495310676?text=${encodeURIComponent(fullText)}`, "_blank", "noopener");
 }
 
 function copyTextSilent(text, successMsg) {
   if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text)
-      .then(() => showToast(successMsg))
-      .catch(() => fallbackCopy(text, successMsg));
+    navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
   } else {
     fallbackCopy(text, successMsg);
   }
 }
 
-// ==========================================
-// HEADER DONATE HEART: 3s PINK <-> WHITE + PUNCHY SPARKS
-// ==========================================
 const navHeartWrap = document.getElementById("navHeartWrap");
 const navDonateHeart = document.getElementById("navDonateHeart");
 let isHeartPink = false;
@@ -194,36 +166,30 @@ function spawnHeartParticles(colorType) {
   for (let i = 0; i < count; i++) {
     const dot = document.createElement("span");
     dot.className = `heart-spark-dot ${colorType === "pink" ? "spark-pink" : "spark-white"}`;
-
     const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.4 - 0.2);
     const dist = 16 + Math.random() * 14;
     dot.style.setProperty("--tx", Math.round(Math.cos(angle) * dist) + "px");
     dot.style.setProperty("--ty", Math.round(Math.sin(angle) * dist) + "px");
     navHeartWrap.appendChild(dot);
-
     setTimeout(() => dot.remove(), 820);
   }
 }
 
-setInterval(() => {
-  if (!navDonateHeart) return;
-  isHeartPink = !isHeartPink;
+if (navDonateHeart) {
+  setInterval(() => {
+    isHeartPink = !isHeartPink;
+    navDonateHeart.classList.remove("is-pink", "is-white", "punch");
+    void navDonateHeart.offsetWidth;
+    if (isHeartPink) {
+      navDonateHeart.classList.add("is-pink", "punch");
+      spawnHeartParticles("pink");
+    } else {
+      navDonateHeart.classList.add("is-white", "punch");
+      spawnHeartParticles("white");
+    }
+  }, 3000);
+}
 
-  navDonateHeart.classList.remove("is-pink", "is-white", "punch");
-  void navDonateHeart.offsetWidth;
-
-  if (isHeartPink) {
-    navDonateHeart.classList.add("is-pink", "punch");
-    spawnHeartParticles("pink");
-  } else {
-    navDonateHeart.classList.add("is-white", "punch");
-    spawnHeartParticles("white");
-  }
-}, 3000);
-
-// ==========================================
-// CONTINUE READING & BOOKMARK SYNC
-// ==========================================
 const continueBox = document.getElementById("continueBox");
 const continueTitle = document.getElementById("continueTitle");
 const continuePct = document.getElementById("continuePct");
@@ -235,6 +201,7 @@ let pendingTargetPage = null;
 let pendingSectionRatio = null;
 
 function refreshContinueBanner() {
+  if (!continueBox || !continueTitle || !continuePct || !continueFill) return;
   const savedPage = Number(getStore("tmld_last_page", "0"));
   const savedTotal = Number(getStore("tmld_total_pages", "0"));
   const savedBookmark = Number(getStore("tmld_bookmark_page", "0"));
@@ -246,12 +213,13 @@ function refreshContinueBanner() {
     continueFill.style.width = pct + "%";
     continueBox.classList.add("show");
   }
-
-  if (savedBookmark >= 1) {
-    bmPageText.textContent = "P." + savedBookmark;
-    jumpBookmarkBtn.style.display = "inline-flex";
-  } else {
-    jumpBookmarkBtn.style.display = "none";
+  if (jumpBookmarkBtn && bmPageText) {
+    if (savedBookmark >= 1) {
+      bmPageText.textContent = "P." + savedBookmark;
+      jumpBookmarkBtn.style.display = "inline-flex";
+    } else {
+      jumpBookmarkBtn.style.display = "none";
+    }
   }
 }
 refreshContinueBanner();
@@ -276,64 +244,64 @@ function openReaderAtRatio(ratio) {
   openReaderWithAd();
 }
 
-// ==========================================
-// DOWNLOAD NEXT PAGE & DONATION AD LOGIC
-// ==========================================
 const downloadPageOverlay = document.getElementById("downloadPageOverlay");
 const donateOverlay = document.getElementById("donateOverlay");
 const donateModal = document.getElementById("donateModal");
-
 let pendingReadAfterDonate = false;
 
 function openDownloadPage() {
+  if (!downloadPageOverlay) return;
   downloadPageOverlay.classList.add("open");
   document.body.style.overflow = "hidden";
 }
 
 function closeDownloadPage() {
+  if (!downloadPageOverlay) return;
   downloadPageOverlay.classList.remove("open");
-  document.body.style.overflow = (readerOverlay.classList.contains("open") || infoPageOverlay.classList.contains("open")) ? "hidden" : "";
+  document.body.style.overflow = (readerOverlay && readerOverlay.classList.contains("open")) ? "hidden" : "";
 }
 
 function handleNextPageDownload() {
   showToast("Downloading Book PDF...");
-  setTimeout(() => {
-    openDonateFromDownload();
-  }, 450);
+  setTimeout(() => { openDonateFromDownload(); }, 450);
 }
 
 function openDonateFromDownload() {
+  if (!donateOverlay || !donateModal) return;
   pendingReadAfterDonate = false;
   donateModal.classList.add("from-left");
   donateOverlay.classList.add("open");
 }
 
 function openReaderWithAd() {
+  if (!donateOverlay || !donateModal) { window.location.href = "index.html"; return; }
   pendingReadAfterDonate = true;
   donateModal.classList.remove("from-left");
   donateOverlay.classList.add("open");
 }
 
 function openDonate() {
+  if (!donateOverlay || !donateModal) return;
   pendingReadAfterDonate = false;
   donateModal.classList.remove("from-left");
   donateOverlay.classList.add("open");
 }
 
 function closeDonate() {
+  if (!donateOverlay || !donateModal) return;
   donateOverlay.classList.remove("open");
   donateModal.classList.remove("from-left");
-
   if (pendingReadAfterDonate) {
     pendingReadAfterDonate = false;
-    openReader();
+    if (typeof openReader === "function" && readerOverlay) openReader();
   }
 }
 
 function pickAmt(amt, el) {
   document.querySelectorAll(".amt-pill").forEach(p => p.classList.remove("active"));
-  el.classList.add("active");
-  document.getElementById("epAmtTag").textContent = "Rs. " + amt;
+  if (el) el.classList.add("active");
+  const tag = document.getElementById("epAmtTag");
+  if (tag) tag.textContent = "Rs. " + amt;
 }
 
 function copyEP() {
@@ -352,222 +320,13 @@ function fallbackCopy(text, successMsg = "Copied: " + text) {
 
 function showToast(msg) {
   const t = document.getElementById("toast");
+  if (!t) return;
   t.textContent = msg; t.classList.add("show");
   setTimeout(() => t.classList.remove("show"), 2500);
 }
 
 // ==========================================
-// COMPACT UPWARD MUSIC LIST (1-5) + PAUSE WITH SOFT RED LINE
-// ==========================================
-const bgMusic = document.getElementById("bgMusic");
-const eqBars = document.getElementById("eqBars");
-const musicPopover = document.getElementById("musicPopover");
-const musicMenuBtn = document.getElementById("musicMenuBtn");
-const musicPauseBtn = document.getElementById("musicPauseBtn");
-
-let activeTrack = null;
-
-function toggleMusicPopover() {
-  closeVoicePopover();
-  const isOpen = musicPopover.classList.toggle("open");
-  musicMenuBtn.classList.toggle("active-btn", isOpen);
-}
-
-function closeMusicPopover() {
-  musicPopover.classList.remove("open");
-  musicMenuBtn.classList.remove("active-btn");
-}
-
-function updateMusicPauseUI(isPlaying) {
-  if (isPlaying) {
-    eqBars.classList.add("playing");
-    musicPauseBtn.classList.remove("is-off");
-  } else {
-    eqBars.classList.remove("playing");
-    musicPauseBtn.classList.add("is-off");
-  }
-}
-
-function selectMusic(num) {
-  const file = `music${num}.mp3`;
-  const pills = document.querySelectorAll(".up-track-btn");
-
-  activeTrack = num;
-  pills.forEach(p => p.classList.toggle("active", Number(p.dataset.track) === num));
-
-  bgMusic.src = file;
-  bgMusic.play().then(() => {
-    updateMusicPauseUI(true);
-  }).catch(() => {
-    updateMusicPauseUI(false);
-  });
-
-  closeMusicPopover();
-}
-
-function togglePlayPause() {
-  closeMusicPopover();
-  closeVoicePopover();
-
-  if (!activeTrack) {
-    selectMusic(1);
-    return;
-  }
-
-  if (bgMusic.paused) {
-    bgMusic.play().then(() => {
-      updateMusicPauseUI(true);
-    }).catch(() => {
-      updateMusicPauseUI(false);
-    });
-  } else {
-    bgMusic.pause();
-    updateMusicPauseUI(false);
-  }
-}
-
-function stopBgMusic() {
-  if (!bgMusic.paused) {
-    bgMusic.pause();
-  }
-  updateMusicPauseUI(false);
-}
-
-// ==========================================
-// BOOK AUDIO READER (TTS) + MALE / FEMALE VOICE SELECTOR
-// ==========================================
-const audioReadBtn = document.getElementById("audioReadBtn");
-const voiceMenuBtn = document.getElementById("voiceMenuBtn");
-const voicePopover = document.getElementById("voicePopover");
-const voiceMaleBtn = document.getElementById("voiceMaleBtn");
-const voiceFemaleBtn = document.getElementById("voiceFemaleBtn");
-
-let isAudioReading = false;
-let voiceGender = "male";
-let availableVoices = [];
-
-function loadTTSVoices() {
-  if (!("speechSynthesis" in window)) return;
-  availableVoices = window.speechSynthesis.getVoices() || [];
-}
-if ("speechSynthesis" in window) {
-  loadTTSVoices();
-  window.speechSynthesis.onvoiceschanged = loadTTSVoices;
-}
-
-function toggleVoicePopover() {
-  closeMusicPopover();
-  const isOpen = voicePopover.classList.toggle("open");
-  voiceMenuBtn.classList.toggle("active-btn", isOpen);
-  voiceMenuBtn.classList.toggle("open-arrow", isOpen);
-}
-
-function closeVoicePopover() {
-  voicePopover.classList.remove("open");
-  voiceMenuBtn.classList.remove("active-btn");
-  voiceMenuBtn.classList.remove("open-arrow");
-}
-
-function setVoiceGender(gender) {
-  voiceGender = gender;
-  voiceMaleBtn.classList.toggle("active", gender === "male");
-  voiceFemaleBtn.classList.toggle("active", gender === "female");
-  closeVoicePopover();
-
-  if (isAudioReading) {
-    stopBookAudio();
-    isAudioReading = true;
-    audioReadBtn.classList.add("speaking");
-    startBookAudioOnPage(currentPage);
-  }
-}
-
-function pickVoiceForGender(gender) {
-  if (!availableVoices.length) loadTTSVoices();
-  const enVoices = availableVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith("en"));
-  const pool = enVoices.length ? enVoices : availableVoices;
-
-  const maleKeys = ["male", "david", "mark", "alex", "daniel", "george", "rishi", "james", "tpd", "gbb", "iom", "man"];
-  const femaleKeys = ["female", "zira", "samantha", "victoria", "karen", "veena", "lekha", "heera", "susan", "hazel", "sfg", "gba", "ena", "woman"];
-  const keys = gender === "male" ? maleKeys : femaleKeys;
-
-  for (const k of keys) {
-    const found = pool.find(v => v.name.toLowerCase().includes(k));
-    if (found) return found;
-  }
-  return pool[0] || null;
-}
-
-function toggleBookAudio() {
-  closeMusicPopover();
-  closeVoicePopover();
-
-  if (!("speechSynthesis" in window)) return;
-  if (!pdfDoc || isEndingActive) return;
-
-  if (isAudioReading) {
-    stopBookAudio();
-  } else {
-    isAudioReading = true;
-    audioReadBtn.classList.add("speaking");
-    startBookAudioOnPage(currentPage);
-  }
-}
-
-function stopBookAudio() {
-  isAudioReading = false;
-  audioReadBtn.classList.remove("speaking");
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
-}
-
-function startBookAudioOnPage(pageNum) {
-  if (!pdfDoc || !isAudioReading || isEndingActive) return;
-  window.speechSynthesis.cancel();
-
-  pdfDoc.getPage(pageNum).then((page) => page.getTextContent()).then((textContent) => {
-    if (!isAudioReading) return;
-
-    const text = textContent.items.map(item => item.str).join(" ").replace(/\s+/g, " ").trim();
-    if (!text) {
-      stopBookAudio();
-      return;
-    }
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    const chosenVoice = pickVoiceForGender(voiceGender);
-    if (chosenVoice) utterance.voice = chosenVoice;
-
-    if (voiceGender === "male") {
-      utterance.pitch = 0.82;
-      utterance.rate = 0.96;
-    } else {
-      utterance.pitch = 1.2;
-      utterance.rate = 1.0;
-    }
-
-    utterance.onend = () => {
-      if (!isAudioReading || isEndingActive) return;
-      if (currentPage < totalPages) {
-        renderPage(currentPage + 1, 1);
-      } else {
-        stopBookAudio();
-      }
-    };
-
-    utterance.onerror = () => {
-      if (isAudioReading) stopBookAudio();
-    };
-
-    window.speechSynthesis.speak(utterance);
-  }).catch(() => {
-    stopBookAudio();
-  });
-}
-
-// ==========================================
-// HD BOOK READER (SMOOTH OPEN + ZERO BLACK GLITCH + SLOWER SWIPE + BOOKMARK)
+// HD BOOK READER
 // ==========================================
 if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -578,7 +337,7 @@ const readerOverlay = document.getElementById("readerOverlay");
 const readerStage = document.getElementById("readerStage");
 const transformLayer = document.getElementById("transformLayer");
 const canvas = document.getElementById("pdfCanvas");
-const ctx = canvas.getContext("2d", { alpha: false });
+const ctx = canvas ? canvas.getContext("2d", { alpha: false }) : null;
 const offscreenCanvas = document.createElement("canvas");
 const offscreenCtx = offscreenCanvas.getContext("2d", { alpha: false });
 
@@ -636,20 +395,18 @@ function toggleBookmarkPage() {
 }
 
 function showArrows() {
-  if (isEndingActive) return;
+  if (isEndingActive || !arrowPrev || !arrowNext) return;
   arrowsVisible = true;
   arrowPrev.classList.remove("hidden-arrow");
   arrowNext.classList.remove("hidden-arrow");
   clearTimeout(arrowTimer);
-  arrowTimer = setTimeout(() => {
-    hideArrows();
-  }, 3000);
+  arrowTimer = setTimeout(() => { hideArrows(); }, 3000);
 }
 
 function hideArrows() {
   arrowsVisible = false;
-  arrowPrev.classList.add("hidden-arrow");
-  arrowNext.classList.add("hidden-arrow");
+  if (arrowPrev) arrowPrev.classList.add("hidden-arrow");
+  if (arrowNext) arrowNext.classList.add("hidden-arrow");
   clearTimeout(arrowTimer);
 }
 
@@ -670,6 +427,7 @@ function resolveOpeningPage() {
 }
 
 function openReader() {
+  if (!readerOverlay || !transformLayer) return;
   resetEndingScene();
   if (!hasRenderedOnce) {
     transformLayer.classList.remove("animate");
@@ -678,25 +436,20 @@ function openReader() {
   readerOverlay.classList.add("open");
   document.body.style.overflow = "hidden";
   showArrows();
-
-  if (!pdfDoc) {
-    loadBookPDF();
-  } else {
+  if (!pdfDoc) loadBookPDF();
+  else {
     resolveOpeningPage();
     renderPage(currentPage, 0, 1, true);
   }
 }
 
 function closeReader() {
-  endingVideo.pause();
-  stopBookAudio();
-  closeMusicPopover();
-  closeVoicePopover();
+  if (!readerOverlay) return;
+  if (endingVideo) endingVideo.pause();
   resetEndingScene();
   readerOverlay.classList.remove("open");
-  document.body.style.overflow = (downloadPageOverlay.classList.contains("open") || infoPageOverlay.classList.contains("open")) ? "hidden" : "";
+  document.body.style.overflow = (downloadPageOverlay && downloadPageOverlay.classList.contains("open")) ? "hidden" : "";
   clearTimeout(arrowTimer);
-  stopBgMusic();
   refreshContinueBanner();
 }
 
@@ -722,6 +475,7 @@ function loadBookPDF() {
 }
 
 function showReaderError(msg) {
+  if (!readerStatus) return;
   readerStatus.classList.add("show");
   readerSpinner.style.display = "none";
   readerStatusText.textContent = msg;
@@ -729,7 +483,7 @@ function showReaderError(msg) {
 }
 
 function renderPage(num, swipeDir = 0, targetZoom = 1, isOpening = false) {
-  if (!pdfDoc) return;
+  if (!pdfDoc || !canvas || !ctx || !readerStage) return;
   if (isRendering) {
     pendingRenderArgs = { num, swipeDir, targetZoom, isOpening };
     return;
@@ -809,18 +563,12 @@ function renderPage(num, swipeDir = 0, targetZoom = 1, isOpening = false) {
 
     if (num < totalPages) pdfDoc.getPage(num + 1).catch(() => {});
 
-    if (isAudioReading && targetZoom === 1 && swipeDir !== 0) {
-      startBookAudioOnPage(num);
-    }
-
     if (pendingRenderArgs !== null) {
       const nextArgs = pendingRenderArgs;
       pendingRenderArgs = null;
       renderPage(nextArgs.num, nextArgs.swipeDir, nextArgs.targetZoom, nextArgs.isOpening);
     }
-  }).catch(() => {
-    isRendering = false;
-  });
+  }).catch(() => { isRendering = false; });
 }
 
 function triggerHDZoomRender() {
@@ -843,10 +591,10 @@ function nextPage() {
 }
 
 function cycleTheme() {
+  if (!readerStage || !themeBtn) return;
   themeIndex = (themeIndex + 1) % 3;
   readerStage.classList.remove("dark", "sepia");
   themeBtn.classList.remove("r-btn-active");
-
   if (themeIndex === 1) {
     readerStage.classList.add("sepia");
     themeBtn.classList.add("r-btn-active");
@@ -860,22 +608,17 @@ function cycleTheme() {
   }
 }
 
-// ==========================================
-// FINGER PINCH ZOOM (CENTERED), PAN, SMOOTH SWIPE & TAP TOGGLE
-// ==========================================
 function applyTransform(animate = false) {
+  if (!transformLayer) return;
   if (animate) transformLayer.classList.add("animate");
   else transformLayer.classList.remove("animate");
-
   const maxPanX = (cssW * (scale - 1)) / 2 + 30;
   const maxPanY = (cssH * (scale - 1)) / 2 + 30;
-
   if (scale <= 1) { panX = 0; panY = 0; }
   else {
     panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
     panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
   }
-
   transformLayer.style.transform = `translate3d(${panX}px, ${panY}px, 0px) scale(${scale})`;
 }
 
@@ -886,9 +629,7 @@ function zoomStep(delta) {
   if (scale > 1.15) triggerHDZoomRender();
 }
 
-function resetZoom(animate = true) {
-  scale = 1; panX = 0; panY = 0; applyTransform(animate);
-}
+function resetZoom(animate = true) { scale = 1; panX = 0; panY = 0; applyTransform(animate); }
 
 let touchMode = "none", startX = 0, startY = 0, startPanX = 0, startPanY = 0;
 let pinchStartDist = 0, pinchStartScale = 1, swipeDeltaX = 0, swipeDeltaY = 0;
@@ -896,160 +637,118 @@ let touchStartTime = 0, lastTapTime = 0, singleTapTimer = null, lastTouchEndTime
 
 function getTouchDist(t1, t2) { return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY); }
 
-readerStage.addEventListener("touchstart", (e) => {
-  closeMusicPopover();
-  closeVoicePopover();
-  if (!pdfDoc || isEndingActive) return;
-
-  if (e.touches.length === 2) {
-    clearTimeout(singleTapTimer);
-    touchMode = "pinch";
-    pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
-    pinchStartScale = scale;
-    return;
-  }
-
-  if (e.touches.length === 1) {
-    touchStartTime = Date.now();
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-    swipeDeltaX = 0;
-    swipeDeltaY = 0;
-
-    if (scale > 1.05) {
-      touchMode = "pan";
-      startPanX = panX;
-      startPanY = panY;
-    } else {
-      touchMode = "swipe";
-    }
-  }
-}, { passive: true });
-
-readerStage.addEventListener("touchmove", (e) => {
-  if (!pdfDoc || isEndingActive) return;
-
-  if (touchMode === "pinch" && e.touches.length === 2) {
-    scale = Math.max(1, Math.min(4, pinchStartScale * (getTouchDist(e.touches[0], e.touches[1]) / pinchStartDist)));
-    applyTransform(false);
-    return;
-  }
-
-  if (touchMode === "pan" && e.touches.length === 1) {
-    panX = startPanX + (e.touches[0].clientX - startX);
-    panY = startPanY + (e.touches[0].clientY - startY);
-    applyTransform(false);
-    return;
-  }
-
-  if (touchMode === "swipe" && e.touches.length === 1) {
-    swipeDeltaX = e.touches[0].clientX - startX;
-    swipeDeltaY = e.touches[0].clientY - startY;
-    if (Math.abs(swipeDeltaX) > 4) {
-      transformLayer.classList.remove("animate");
-      transformLayer.style.transform = `translate3d(${swipeDeltaX * 0.55}px, 0px, 0px) scale(1)`;
-    }
-  }
-}, { passive: true });
-
-readerStage.addEventListener("touchend", (e) => {
-  lastTouchEndTime = Date.now();
-  if (isEndingActive) return;
-
-  if (touchMode === "pinch") {
-    if (e.touches.length < 2) {
-      if (scale < 1.05) resetZoom(true);
-      else triggerHDZoomRender();
-      touchMode = "none";
-    }
-    return;
-  }
-
-  if (touchMode === "pan") {
-    if (Math.abs(e.changedTouches[0].clientX - startX) < 8 && Math.abs(e.changedTouches[0].clientY - startY) < 8) {
-      handleStageTap();
-    }
-    touchMode = "none";
-    return;
-  }
-
-  if (touchMode === "swipe") {
-    const elapsed = Math.max(Date.now() - touchStartTime, 1);
-    const velocity = Math.abs(swipeDeltaX) / elapsed;
-
-    const isNextSwipe = (swipeDeltaX < -24 || (swipeDeltaX < -12 && velocity > 0.24)) && currentPage < totalPages;
-    const isPrevSwipe = (swipeDeltaX > 24 || (swipeDeltaX > 12 && velocity > 0.24)) && currentPage > 1;
-
-    if (isNextSwipe) {
-      nextPage();
-    } else if (isPrevSwipe) {
-      prevPage();
-    } else {
-      transformLayer.classList.add("animate");
-      transformLayer.style.transform = `translate3d(0px, 0px, 0px) scale(1)`;
-
-      if (Math.abs(swipeDeltaX) < 10 && Math.abs(swipeDeltaY) < 10) {
-        handleStageTap();
-      }
-    }
-  }
-  touchMode = "none";
-});
-
 function handleStageTap() {
   const now = Date.now();
   if (now - lastTapTime < 250) {
     clearTimeout(singleTapTimer);
     lastTapTime = 0;
     if (scale > 1.1) resetZoom(true);
-    else {
-      scale = 2.3; panX = 0; panY = 0;
-      applyTransform(true);
-      triggerHDZoomRender();
-    }
+    else { scale = 2.3; panX = 0; panY = 0; applyTransform(true); triggerHDZoomRender(); }
   } else {
     lastTapTime = now;
     clearTimeout(singleTapTimer);
-    singleTapTimer = setTimeout(() => {
-      toggleArrows();
-    }, 240);
+    singleTapTimer = setTimeout(() => { toggleArrows(); }, 240);
   }
 }
 
-readerStage.addEventListener("click", (e) => {
-  if (Date.now() - lastTouchEndTime < 450) return;
-  if (e.target.closest(".stage-arrow") || e.target.closest(".book-end-btn")) return;
-  closeMusicPopover();
-  closeVoicePopover();
-  if (pdfDoc && !isEndingActive) toggleArrows();
-});
+if (readerStage && readerOverlay) {
+  readerStage.addEventListener("touchstart", (e) => {
+    if (!pdfDoc || isEndingActive) return;
+    if (e.touches.length === 2) {
+      clearTimeout(singleTapTimer);
+      touchMode = "pinch";
+      pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+      pinchStartScale = scale;
+      return;
+    }
+    if (e.touches.length === 1) {
+      touchStartTime = Date.now();
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      swipeDeltaX = 0; swipeDeltaY = 0;
+      if (scale > 1.05) { touchMode = "pan"; startPanX = panX; startPanY = panY; }
+      else { touchMode = "swipe"; }
+    }
+  }, { passive: true });
 
-window.addEventListener("resize", () => {
-  if (readerOverlay.classList.contains("open") && pdfDoc && !isEndingActive) {
-    renderPage(currentPage, 0, scale);
-  }
-});
+  readerStage.addEventListener("touchmove", (e) => {
+    if (!pdfDoc || isEndingActive) return;
+    if (touchMode === "pinch" && e.touches.length === 2) {
+      scale = Math.max(1, Math.min(4, pinchStartScale * (getTouchDist(e.touches[0], e.touches[1]) / pinchStartDist)));
+      applyTransform(false);
+      return;
+    }
+    if (touchMode === "pan" && e.touches.length === 1) {
+      panX = startPanX + (e.touches[0].clientX - startX);
+      panY = startPanY + (e.touches[0].clientY - startY);
+      applyTransform(false);
+      return;
+    }
+    if (touchMode === "swipe" && e.touches.length === 1) {
+      swipeDeltaX = e.touches[0].clientX - startX;
+      swipeDeltaY = e.touches[0].clientY - startY;
+      if (Math.abs(swipeDeltaX) > 4) {
+        transformLayer.classList.remove("animate");
+        transformLayer.style.transform = `translate3d(${swipeDeltaX * 0.55}px, 0px, 0px) scale(1)`;
+      }
+    }
+  }, { passive: true });
 
-// ==========================================
-// BOOK END: PAGE FOLD -> VIDEO UNFOLD IN BOOK SURROUNDING
-// ==========================================
+  readerStage.addEventListener("touchend", (e) => {
+    lastTouchEndTime = Date.now();
+    if (isEndingActive) return;
+    if (touchMode === "pinch") {
+      if (e.touches.length < 2) {
+        if (scale < 1.05) resetZoom(true); else triggerHDZoomRender();
+        touchMode = "none";
+      }
+      return;
+    }
+    if (touchMode === "pan") {
+      if (Math.abs(e.changedTouches[0].clientX - startX) < 8 && Math.abs(e.changedTouches[0].clientY - startY) < 8) handleStageTap();
+      touchMode = "none";
+      return;
+    }
+    if (touchMode === "swipe") {
+      const elapsed = Math.max(Date.now() - touchStartTime, 1);
+      const velocity = Math.abs(swipeDeltaX) / elapsed;
+      const isNextSwipe = (swipeDeltaX < -24 || (swipeDeltaX < -12 && velocity > 0.24)) && currentPage < totalPages;
+      const isPrevSwipe = (swipeDeltaX > 24 || (swipeDeltaX > 12 && velocity > 0.24)) && currentPage > 1;
+      if (isNextSwipe) nextPage();
+      else if (isPrevSwipe) prevPage();
+      else {
+        transformLayer.classList.add("animate");
+        transformLayer.style.transform = `translate3d(0px, 0px, 0px) scale(1)`;
+        if (Math.abs(swipeDeltaX) < 10 && Math.abs(swipeDeltaY) < 10) handleStageTap();
+      }
+    }
+    touchMode = "none";
+  });
+
+  readerStage.addEventListener("click", (e) => {
+    if (Date.now() - lastTouchEndTime < 450) return;
+    if (e.target.closest(".stage-arrow") || e.target.closest(".book-end-btn")) return;
+    if (pdfDoc && !isEndingActive) toggleArrows();
+  });
+
+  window.addEventListener("resize", () => {
+    if (readerOverlay.classList.contains("open") && pdfDoc && !isEndingActive) renderPage(currentPage, 0, scale);
+  });
+}
+
 function triggerBookEnd() {
+  if (!endingVideo || !transformLayer || !inbookVideoWrap) return;
   isEndingActive = true;
-  stopBgMusic();
-  stopBookAudio();
-  closeMusicPopover();
-  closeVoicePopover();
   clearTimeout(arrowTimer);
-
-  bookEndBtn.classList.remove("show");
+  if (bookEndBtn) bookEndBtn.classList.remove("show");
   hideArrows();
-  readerBottom.classList.add("hidden-bar");
-  bookmarkBtn.style.display = "none";
-  zoomOutBtn.style.display = "none";
-  zoomInBtn.style.display = "none";
+  if (readerBottom) readerBottom.classList.add("hidden-bar");
+  if (bookmarkBtn) bookmarkBtn.style.display = "none";
+  if (zoomOutBtn) zoomOutBtn.style.display = "none";
+  if (zoomInBtn) zoomInBtn.style.display = "none";
 
-  videoMissingNote.classList.remove("show");
-  postVideoActions.classList.remove("show");
+  if (videoMissingNote) videoMissingNote.classList.remove("show");
+  if (postVideoActions) postVideoActions.classList.remove("show");
   endingVideo.style.display = "block";
   endingVideo.currentTime = 0;
   endingVideo.muted = false;
@@ -1057,35 +756,28 @@ function triggerBookEnd() {
 
   resetZoom(false);
   transformLayer.classList.add("fold-away");
-
   inbookVideoWrap.classList.add("active");
-  setTimeout(() => {
-    videoUnfoldCard.classList.add("unfolded");
-  }, 320);
+  setTimeout(() => { if (videoUnfoldCard) videoUnfoldCard.classList.add("unfolded"); }, 320);
+  endingVideo.play().catch(() => { showToast("Video play karne ke liye screen tap karein"); });
+}
 
-  endingVideo.play().catch(() => {
-    showToast("Video play karne ke liye screen tap karein");
+if (endingVideo) {
+  endingVideo.addEventListener("ended", () => { if (postVideoActions) postVideoActions.classList.add("show"); });
+  endingVideo.addEventListener("error", () => {
+    endingVideo.style.display = "none";
+    if (videoMissingNote) videoMissingNote.classList.add("show");
+    if (postVideoActions) postVideoActions.classList.add("show");
   });
 }
 
-endingVideo.addEventListener("ended", () => {
-  postVideoActions.classList.add("show");
-});
-
-endingVideo.addEventListener("error", () => {
-  endingVideo.style.display = "none";
-  videoMissingNote.classList.add("show");
-  postVideoActions.classList.add("show");
-});
-
 function resetEndingScene() {
   isEndingActive = false;
-  transformLayer.classList.remove("fold-away");
-  inbookVideoWrap.classList.remove("active");
-  videoUnfoldCard.classList.remove("unfolded");
-  postVideoActions.classList.remove("show");
-  readerBottom.classList.remove("hidden-bar");
-  bookmarkBtn.style.display = "grid";
-  zoomOutBtn.style.display = "grid";
-  zoomInBtn.style.display = "grid";
+  if (transformLayer) transformLayer.classList.remove("fold-away");
+  if (inbookVideoWrap) inbookVideoWrap.classList.remove("active");
+  if (videoUnfoldCard) videoUnfoldCard.classList.remove("unfolded");
+  if (postVideoActions) postVideoActions.classList.remove("show");
+  if (readerBottom) readerBottom.classList.remove("hidden-bar");
+  if (bookmarkBtn) bookmarkBtn.style.display = "grid";
+  if (zoomOutBtn) zoomOutBtn.style.display = "grid";
+  if (zoomInBtn) zoomInBtn.style.display = "grid";
 }
